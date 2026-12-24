@@ -30,6 +30,8 @@
 //
 
 import Foundation
+import IETF_RFC
+import IETF_RFC_6455
 
 public struct WSFrame: Sendable, Hashable {
     public var fin: Bool
@@ -40,13 +42,15 @@ public struct WSFrame: Sendable, Hashable {
     public var mask: Mask?
     public var payload: Data
 
-    public init(fin: Bool,
-                rsv1: Bool = false,
-                rsv2: Bool = false,
-                rsv3: Bool = false,
-                opcode: Opcode,
-                mask: Mask?,
-                payload: Data) {
+    public init(
+        fin: Bool,
+        rsv1: Bool = false,
+        rsv2: Bool = false,
+        rsv3: Bool = false,
+        opcode: Opcode,
+        mask: Mask?,
+        payload: Data
+    ) {
         self.fin = fin
         self.rsv1 = rsv1
         self.rsv2 = rsv2
@@ -67,12 +71,12 @@ public struct WSFrame: Sendable, Hashable {
             self.init(rawValue: rawValue)
         }
 
-        public static let continuation = Opcode(0x0)
-        public static let text         = Opcode(0x1)
-        public static let binary       = Opcode(0x2)
-        public static let close        = Opcode(0x8)
-        public static let ping         = Opcode(0x9)
-        public static let pong         = Opcode(0xA)
+        public static let continuation = Opcode(IETF.RFC.`6455`.Opcode.continuation.rawValue)
+        public static let text = Opcode(IETF.RFC.`6455`.Opcode.text.rawValue)
+        public static let binary = Opcode(IETF.RFC.`6455`.Opcode.binary.rawValue)
+        public static let close = Opcode(IETF.RFC.`6455`.Opcode.close.rawValue)
+        public static let ping = Opcode(IETF.RFC.`6455`.Opcode.ping.rawValue)
+        public static let pong = Opcode(IETF.RFC.`6455`.Opcode.pong.rawValue)
     }
 
     public struct Mask: Sendable, Hashable {
@@ -90,15 +94,15 @@ public struct WSFrame: Sendable, Hashable {
     }
 }
 
-public extension WSFrame {
-    static func close(message: String = "", mask: Mask? = nil) -> Self {
+extension WSFrame {
+    public static func close(message: String = "", mask: Mask? = nil) -> Self {
         close(
             code: message.isEmpty ? .normalClosure : WSCloseCode(WSCloseCode.protocolError.code, reason: message),
             mask: mask
         )
     }
 
-    static func close(code: WSCloseCode, mask: Mask? = nil) -> Self {
+    public static func close(code: WSCloseCode, mask: Mask? = nil) -> Self {
         var payload = Data([UInt8(code.code >> 8), UInt8(code.code & 0xFF)])
         if let data = code.reason.data(using: .utf8) {
             payload.append(contentsOf: data)
@@ -110,4 +114,8 @@ public extension WSFrame {
             payload: payload
         )
     }
+}
+
+extension WSFrame.Opcode {
+    var bits: UInt8 { rawValue }
 }

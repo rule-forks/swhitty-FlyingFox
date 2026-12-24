@@ -30,6 +30,8 @@
 //
 
 import Foundation
+import IETF_RFC
+import IETF_RFC_6455
 
 public struct WSCloseCode: Sendable, Hashable {
     public var code: UInt16
@@ -45,23 +47,28 @@ public struct WSCloseCode: Sendable, Hashable {
     }
 }
 
-public extension WSCloseCode {
-    // The following codes are based on:
-    // https://developer.mozilla.org/en-US/docs/Web/API/CloseEvent/code
+extension WSCloseCode {
 
-    static let normalClosure                = WSCloseCode(1000)
-    static let goingAway                    = WSCloseCode(1001, reason: "Going Away")
-    static let protocolError                = WSCloseCode(1002, reason: "Protocol Error")
-    static let unsupportedData              = WSCloseCode(1003, reason: "Unsupported Data")
-    static let noStatusReceived             = WSCloseCode(1005, reason: "No Status Received")
-    static let abnormalClosure              = WSCloseCode(1006, reason: "Abnormal Closure")
-    static let invalidFramePayload          = WSCloseCode(1007, reason: "Invalid Frame Payload")
-    static let policyViolation              = WSCloseCode(1008, reason: "Policy Violation")
-    static let messageTooBig                = WSCloseCode(1009, reason: "Message Too Big")
-    static let mandatoryExtensionMissing    = WSCloseCode(1010, reason: "Mandatory Extension Missing")
-    static let internalServerError          = WSCloseCode(1011, reason: "Internal Server Error")
-    static let serviceRestart               = WSCloseCode(1012, reason: "Service Restart")
-    static let tryAgainLater                = WSCloseCode(1013, reason: "Try Again Later")
-    static let badGateway                   = WSCloseCode(1014, reason: "Bad Gateway")
-    static let tlsHandshakeFailure          = WSCloseCode(1015, reason: "TLS Handshake Failure")
+    public static let normalClosure = WSCloseCode(.normalClosure)
+    public static let goingAway = WSCloseCode(.goingAway, reason: "Going Away")
+    public static let protocolError = WSCloseCode(.protocolError, reason: "Protocol Error")
+    public static let unsupportedData = WSCloseCode(.unsupportedData, reason: "Unsupported Data")
+    public static let noStatusReceived = WSCloseCode(.noStatusReceived, reason: "No Status Received")
+    public static let abnormalClosure = WSCloseCode(.abnormalClosure, reason: "Abnormal Closure")
+    public static let invalidFramePayload = WSCloseCode(.invalidPayloadData, reason: "Invalid Frame Payload")
+    public static let policyViolation = WSCloseCode(.policyViolation, reason: "Policy Violation")
+    public static let messageTooBig = WSCloseCode(.messageTooLarge, reason: "Message Too Big")
+    public static let mandatoryExtensionMissing = WSCloseCode(.mandatoryExtension, reason: "Mandatory Extension Missing")
+    public static let internalServerError = WSCloseCode(.internalError, reason: "Internal Server Error")
+    public static let serviceRestart = WSCloseCode(1012, reason: "Service Restart")
+    public static let tryAgainLater = WSCloseCode(1013, reason: "Try Again Later")
+    public static let badGateway = WSCloseCode(1014, reason: "Bad Gateway")
+    public static let tlsHandshakeFailure = WSCloseCode(.tlsHandshakeFailed, reason: "TLS Handshake Failure")
+}
+
+extension WSCloseCode {
+
+    init(_ code: IETF.RFC.`6455`.CloseCode, reason: String = "") {
+        self.init(code.rawValue, reason: reason)
+    }
 }

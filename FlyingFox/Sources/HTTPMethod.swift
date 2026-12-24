@@ -29,6 +29,9 @@
 //  SOFTWARE.
 //
 
+import IETF_RFC
+import IETF_RFC_9110
+
 public struct HTTPMethod: Sendable, RawRepresentable, Hashable, ExpressibleByStringLiteral {
     public var rawValue: String
 
@@ -45,17 +48,17 @@ public struct HTTPMethod: Sendable, RawRepresentable, Hashable, ExpressibleByStr
     }
 }
 
-public extension HTTPMethod {
-    func hash(into hasher: inout Hasher) {
+extension HTTPMethod {
+    public func hash(into hasher: inout Hasher) {
         rawValue.uppercased().hash(into: &hasher)
     }
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
         return lhs.rawValue.uppercased() == rhs.rawValue.uppercased()
     }
 }
 
-public extension HTTPMethod {
+extension HTTPMethod {
     internal static let sortedMethods = [
         HTTPMethod.GET,
         .POST,
@@ -65,26 +68,25 @@ public extension HTTPMethod {
         .HEAD,
         .OPTIONS,
         .CONNECT,
-        .TRACE
+        .TRACE,
     ]
 
-    static let allMethods = Set(HTTPMethod.sortedMethods)
+    public static let allMethods = Set(HTTPMethod.sortedMethods)
 
-    static let GET     = HTTPMethod("GET")
-    static let POST    = HTTPMethod("POST")
-    static let PUT     = HTTPMethod("PUT")
-    static let DELETE  = HTTPMethod("DELETE")
-    static let PATCH   = HTTPMethod("PATCH")
-    static let HEAD    = HTTPMethod("HEAD")
-    static let OPTIONS = HTTPMethod("OPTIONS")
-    static let CONNECT = HTTPMethod("CONNECT")
-    static let TRACE   = HTTPMethod("TRACE")
+    public static let GET = HTTPMethod(IETF.RFC.`9110`.Method.get.rawValue)
+    public static let POST = HTTPMethod(IETF.RFC.`9110`.Method.post.rawValue)
+    public static let PUT = HTTPMethod(IETF.RFC.`9110`.Method.put.rawValue)
+    public static let DELETE = HTTPMethod(IETF.RFC.`9110`.Method.delete.rawValue)
+    public static let PATCH = HTTPMethod(IETF.RFC.`9110`.Method.patch.rawValue)
+    public static let HEAD = HTTPMethod(IETF.RFC.`9110`.Method.head.rawValue)
+    public static let OPTIONS = HTTPMethod(IETF.RFC.`9110`.Method.options.rawValue)
+    public static let CONNECT = HTTPMethod(IETF.RFC.`9110`.Method.connect.rawValue)
+    public static let TRACE = HTTPMethod(IETF.RFC.`9110`.Method.trace.rawValue)
 }
 
-public extension Set<HTTPMethod> {
+extension Set<HTTPMethod> {
 
-    /// Comma delimited string of methods, sorted to ensure default methods appear first.
-    var stringValue: String {
+    public var stringValue: String {
         var sortedMethods = HTTPMethod
             .sortedMethods
             .filter { contains($0) }

@@ -31,30 +31,48 @@
 
 import FlyingSocks
 import Foundation
+import IETF_RFC
+import IETF_RFC_6455
 
-///```
-///
-///    0                   1                   2                   3
-///    0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-///   +-+-+-+-+-------+-+-------------+-------------------------------+
-///   |F|R|R|R| opcode|M| Payload len |    Extended payload length    |
-///   |I|S|S|S|  (4)  |A|     (7)     |             (16/64)           |
-///   |N|V|V|V|       |S|             |   (if payload len==126/127)   |
-///   | |1|2|3|       |K|             |                               |
-///   +-+-+-+-+-------+-+-------------+ - - - - - - - - - - - - - - - +
-///   |     Extended payload length continued, if payload len == 127  |
-///   + - - - - - - - - - - - - - - - +-------------------------------+
-///   |                               |Masking-key, if MASK set to 1  |
-///   +-------------------------------+-------------------------------+
-///   | Masking-key (continued)       |          Payload Data         |
-///   +-------------------------------- - - - - - - - - - - - - - - - +
-///   :                     Payload Data continued ...                :
-///   + - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - +
-///   |                     Payload Data continued ...                |
-///   +---------------------------------------------------------------+
-///```
-///
 struct WSFrameEncoder {
+}
+
+extension WSFrameEncoder {
+
+    struct Error: LocalizedError {
+        var errorDescription: String?
+
+        var closeCode: WSCloseCode
+
+        init(_ description: String, closeCode: WSCloseCode = .protocolError) {
+            self.errorDescription = description
+            self.closeCode = closeCode
+        }
+    }
+}
+
+extension Bool {
+    fileprivate var byte: UInt8 { self ? 1 : 0 }
+}
+
+extension WSFrame.Mask {
+    fileprivate var key: IETF.RFC.`6455`.MaskingKey {
+        IETF.RFC.`6455`.MaskingKey(m1, m2, m3, m4)
+    }
+}
+
+extension AsyncSequence where Element == UInt8 {
+
+    @concurrent func take() async throws -> UInt8 {
+        var iterator = makeAsyncIterator()
+        guard let next = try await iterator.next() else {
+            throw SocketError.disconnected
+        }
+        return next
+    }
+}
+
+extension WSFrameEncoder {
 
     static func encodeFrame(_ frame: WSFrame) -> Data {
         var data = Data([encodeFrame0(frame)])
@@ -67,36 +85,17 @@ struct WSFrameEncoder {
         return data
     }
 
-    /// Decodes a single frame. A frame whose declared payload length exceeds
-    /// `maxPayloadSize` is rejected before any of its payload is read, so a
-    /// peer cannot make the decoder buffer more than this many bytes.
     static func decodeFrame(from bytes: some AsyncBufferedSequence<UInt8>, maxPayloadSize: Int = .max) async throws -> WSFrame {
         var frame = try await decodeFrame(from: bytes.take())
         let (length, mask) = try await decodeLengthMask(from: bytes)
         guard length <= maxPayloadSize else {
             throw Error("Payload length \(length) exceeds maximum \(maxPayloadSize)", closeCode: .messageTooBig)
         }
-        // The payload is stored unmasked; the mask is preserved so servers can
-        // enforce RFC 6455 §5.1 — "a client MUST mask all frames that it sends
-        // to the server."
         frame.mask = mask
         frame.payload = try await decodePayload(from: bytes, length: length, mask: mask)
         return frame
     }
 
-    /// Decodes a single client → server frame, enforcing RFC 6455 §5.1:
-    /// "a client MUST mask all frames that it sends to the server. ...
-    /// The server MUST close the connection upon receiving a frame that is
-    /// not masked."
-    ///
-    /// The error thrown for an unmasked frame surfaces through the client
-    /// frame stream received by `WSHandler`, which is responsible for
-    /// terminating the connection — `MessageFrameWSHandler` responds with a
-    /// 1002 (protocol error) close frame.
-    ///
-    /// The mask is cleared on the returned frame so handlers can safely echo
-    /// frames (e.g. ping → pong) — "A server MUST NOT mask any frames that it
-    /// sends to the client." (§5.1)
     static func decodeClientFrame(from bytes: some AsyncBufferedSequence<UInt8>, maxPayloadSize: Int = .max) async throws -> WSFrame {
         var frame = try await decodeFrame(from: bytes, maxPayloadSize: maxPayloadSize)
         guard frame.mask != nil else {
@@ -107,7 +106,7 @@ struct WSFrameEncoder {
     }
 
     static func encodeFrame0(_ frame: WSFrame) -> UInt8 {
-        var byte: UInt8 = frame.opcode.rawValue
+        var byte: UInt8 = frame.opcode.bits
         byte |= frame.fin.byte << 7
         byte |= frame.rsv1.byte << 6
         byte |= frame.rsv2.byte << 5
@@ -116,22 +115,26 @@ struct WSFrameEncoder {
     }
 
     static func decodeFrame(from byte0: UInt8) -> WSFrame {
-        WSFrame(fin:  byte0 & 0b10000000 == 0b10000000,
-                rsv1: byte0 & 0b01000000 == 0b01000000,
-                rsv2: byte0 & 0b00100000 == 0b00100000,
-                rsv3: byte0 & 0b00010000 == 0b00010000,
-                opcode: WSFrame.Opcode(byte0 & 0b00001111),
-                mask: nil,
-                payload: Data())
+        WSFrame(
+            fin: byte0 & 0b10000000 == 0b10000000,
+            rsv1: byte0 & 0b01000000 == 0b01000000,
+            rsv2: byte0 & 0b00100000 == 0b00100000,
+            rsv3: byte0 & 0b00010000 == 0b00010000,
+            opcode: WSFrame.Opcode(byte0 & 0b00001111),
+            mask: nil,
+            payload: Data()
+        )
     }
 
     static func encodeLength(_ length: Int, hasMask: Bool) -> [UInt8] {
         if length <= 125 {
             return [hasMask.byte << 7 | UInt8(length)]
         } else if length <= UInt16.max {
-            return [hasMask.byte << 7 | UInt8(126),
-                    UInt8(length >> 8 & 0xFF),
-                    UInt8(length >> 0 & 0xFF)]
+            return [
+                hasMask.byte << 7 | UInt8(126),
+                UInt8(length >> 8 & 0xFF),
+                UInt8(length >> 0 & 0xFF),
+            ]
         } else {
             let byte0 = UInt8(hasMask.byte << 7 | UInt8(127))
             let byte1 = UInt8(length >> 56 & 0xFF)
@@ -144,7 +147,7 @@ struct WSFrameEncoder {
             let byte8 = UInt8(length & 0xFF)
             return [
                 byte0, byte1, byte2, byte3, byte4,
-                byte5, byte6, byte7, byte8
+                byte5, byte6, byte7, byte8,
             ]
         }
     }
@@ -154,10 +157,8 @@ struct WSFrameEncoder {
         guard var payload = try await iterator.nextBuffer(count: length) else {
             throw SocketError.disconnected
         }
-        if let mask = mask {
-            for idx in payload.indices {
-                payload[idx] ^= mask[idx % 4]
-            }
+        if let mask {
+            mask.key.apply(to: &payload)
         }
         return Data(payload)
     }
@@ -169,10 +170,11 @@ struct WSFrameEncoder {
         switch length0 {
         case 0...125:
             return try await (Int(length0), hasMask ? decodeMask(from: bytes) : nil)
+
         case 126:
-            let length = try await UInt16(bytes.take()) << 8 |
-                                   UInt16(bytes.take())
+            let length = try await UInt16(bytes.take()) << 8 | UInt16(bytes.take())
             return try await (Int(length), hasMask ? decodeMask(from: bytes) : nil)
+
         default:
             var length = try await UInt64(bytes.take()) << 56
             length |= try await UInt64(bytes.take()) << 48
@@ -191,69 +193,21 @@ struct WSFrameEncoder {
     }
 
     static func decodeMask(from bytes: some AsyncBufferedSequence<UInt8>) async throws -> WSFrame.Mask {
-        try await WSFrame.Mask(m1: bytes.take(),
-                               m2: bytes.take(),
-                               m3: bytes.take(),
-                               m4: bytes.take())
+        try await WSFrame.Mask(
+            m1: bytes.take(),
+            m2: bytes.take(),
+            m3: bytes.take(),
+            m4: bytes.take()
+        )
     }
 
     static func encodePayload(_ payload: Data, mask: WSFrame.Mask?) -> Data {
-        guard let mask = mask else { return payload }
+        guard let mask else { return payload }
         var data = Data([
-            mask.m1, mask.m2, mask.m3, mask.m4
+            mask.m1, mask.m2, mask.m3, mask.m4,
         ])
 
-        for (idx, byte) in payload.enumerated() {
-            data.append(byte ^ mask[idx % 4])
-        }
+        data.append(contentsOf: mask.key.applying(to: [UInt8](payload)))
         return data
-    }
-}
-
-extension WSFrameEncoder {
-
-    struct Error: LocalizedError {
-        var errorDescription: String?
-
-        /// Status code for the close frame a handler sends in response to the error.
-        var closeCode: WSCloseCode
-
-        init(_ description: String, closeCode: WSCloseCode = .protocolError) {
-            self.errorDescription = description
-            self.closeCode = closeCode
-        }
-    }
-}
-
-private extension Bool {
-    var byte: UInt8 { self ? 1 : 0 }
-}
-
-private extension WSFrame.Mask {
-    subscript(_ idx: Int) -> UInt8 {
-        get {
-            precondition(idx >= 0 && idx < 4)
-            switch idx {
-            case 0:
-                return m1
-            case 1:
-                return m2
-            case 2:
-                return m3
-            default:
-                return m4
-            }
-        }
-    }
-}
-
-extension AsyncSequence where Element == UInt8 {
-
-    @concurrent func take() async throws -> UInt8 {
-        var iterator = makeAsyncIterator()
-        guard let next = try await iterator.next() else {
-            throw SocketError.disconnected
-        }
-        return next
     }
 }

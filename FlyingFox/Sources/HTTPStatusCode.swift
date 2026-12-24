@@ -29,6 +29,11 @@
 //  SOFTWARE.
 //
 
+import Byte
+import IETF_RFC
+import IETF_RFC_9110
+import IETF_RFC_9110_Additional_Status_Codes
+
 public struct HTTPStatusCode: Sendable, Hashable {
     public var code: Int
     public var phrase: String
@@ -39,74 +44,81 @@ public struct HTTPStatusCode: Sendable, Hashable {
     }
 }
 
-public extension HTTPStatusCode {
-    // The following codes and phrases are based on:
-    // https://developer.mozilla.org/en-US/docs/Web/HTTP/Status
-    
-    // 1xx Information responses
-    static let `continue`                       = HTTPStatusCode(100, phrase: "Continue")
-    static let switchingProtocols               = HTTPStatusCode(101, phrase: "Switching Protocols")
-    static let earlyHints                       = HTTPStatusCode(103, phrase: "Early Hints")
-    
-    // 2xx Successful responses
-    static let ok                               = HTTPStatusCode(200, phrase: "OK")
-    static let created                          = HTTPStatusCode(201, phrase: "Created")
-    static let accepted                         = HTTPStatusCode(202, phrase: "Accepted")
-    static let nonAuthoritativeInformation      = HTTPStatusCode(203, phrase: "Non-Authoritative Information")
-    static let noContent                        = HTTPStatusCode(204, phrase: "No Content")
-    static let resetContent                     = HTTPStatusCode(205, phrase: "Reset Content")
-    static let partialContent                   = HTTPStatusCode(206, phrase: "Partial Content")
-    
-    // 3xx Redirection messages
-    static let multipleChoice                   = HTTPStatusCode(300, phrase: "Multiple Choice")
-    static let movedPermanently                 = HTTPStatusCode(301, phrase: "Moved Permanently")
-    static let found                            = HTTPStatusCode(302, phrase: "Found")
-    static let seeOther                         = HTTPStatusCode(303, phrase: "See Other")
-    static let notModified                      = HTTPStatusCode(304, phrase: "Not Modified")
-    static let useProxy                         = HTTPStatusCode(305, phrase: "Use Proxy")
-    static let unused                           = HTTPStatusCode(306, phrase: "unused")
-    static let temporaryRedirect                = HTTPStatusCode(307, phrase: "Temporary Redirect")
-    static let permanentRedirect                = HTTPStatusCode(308, phrase: "Permanent Redirect")
-    
-    // 4xx Client error responses
-    static let badRequest                       = HTTPStatusCode(400, phrase: "Bad Request")
-    static let unauthorized                     = HTTPStatusCode(401, phrase: "Unauthorized")
-    static let paymentRequired                  = HTTPStatusCode(402, phrase: "Payment Required")
-    static let forbidden                        = HTTPStatusCode(403, phrase: "Forbidden")
-    static let notFound                         = HTTPStatusCode(404, phrase: "Not Found")
-    static let methodNotAllowed                 = HTTPStatusCode(405, phrase: "Method Not Allowed")
-    static let notAcceptable                    = HTTPStatusCode(406, phrase: "Not Acceptable")
-    static let proxyAuthenticationRequired      = HTTPStatusCode(407, phrase: "Proxy Authentication Required")
-    static let requestTimeout                   = HTTPStatusCode(408, phrase: "Request Timeout")
-    static let conflict                         = HTTPStatusCode(409, phrase: "Conflict")
-    static let gone                             = HTTPStatusCode(410, phrase: "Gone")
-    static let lengthRequired                   = HTTPStatusCode(411, phrase: "Length Required")
-    static let preconditionFailed               = HTTPStatusCode(412, phrase: "Precondition Failed")
-    static let payloadTooLarge                  = HTTPStatusCode(413, phrase: "Payload Too Large")
-    static let uriTooLong                       = HTTPStatusCode(414, phrase: "URI Too Long")
-    static let unsupportedMediaType             = HTTPStatusCode(415, phrase: "Unsupported Media Type")
-    static let rangeNotSatisfiable              = HTTPStatusCode(416, phrase: "Range Not Satisfiable")
-    static let expectationFailed                = HTTPStatusCode(417, phrase: "Expectation Failed")
-    static let teapot                           = HTTPStatusCode(418, phrase: "I'm a teapot")
-    static let misdirectedRequest               = HTTPStatusCode(421, phrase: "Misdirected Request")
-    static let unprocessableContent             = HTTPStatusCode(422, phrase: "Unprocessable Content")
-    static let locked                           = HTTPStatusCode(423, phrase: "Locked")
-    static let failedDependency                 = HTTPStatusCode(424, phrase: "Failed Dependency")
-    static let tooEarly                         = HTTPStatusCode(425, phrase: "Too Early")
-    static let upgradeRequired                  = HTTPStatusCode(426, phrase: "Upgrade Required")
-    static let preconditionRequired             = HTTPStatusCode(428, phrase: "Precondition Required")
-    static let tooManyRequests                  = HTTPStatusCode(429, phrase: "Too Many Requests")
-    static let requestHeaderFieldsTooLarge      = HTTPStatusCode(431, phrase: "Request Header Fields Too Large")
-    static let unavailableForLegalReasons       = HTTPStatusCode(451, phrase: "Unavailable For Legal Reasons")
-    
-    // 5xx Server error responses
-    static let internalServerError              = HTTPStatusCode(500, phrase: "Internal Server Error")
-    static let notImplemented                   = HTTPStatusCode(501, phrase: "Not Implemented")
-    static let badGateway                       = HTTPStatusCode(502, phrase: "Bad Gateway")
-    static let serviceUnavailable               = HTTPStatusCode(503, phrase: "Service Unavailable")
-    static let gatewayTimeout                   = HTTPStatusCode(504, phrase: "Gateway Timeout")
-    static let httpVersionNotSupported          = HTTPStatusCode(505, phrase: "HTTP Version Not Supported")
-    static let variantAlsoNegotiates            = HTTPStatusCode(506, phrase: "Variant Also Negotiates")
-    static let notExtended                      = HTTPStatusCode(510, phrase: "Not Extended")
-    static let networkAuthenticationRequired    = HTTPStatusCode(511, phrase: "Network Authentication Required")
+extension HTTPStatusCode {
+
+    public static let `continue` = HTTPStatusCode(.continue)
+    public static let switchingProtocols = HTTPStatusCode(.switchingProtocols)
+    public static let earlyHints = HTTPStatusCode(.earlyHints, .earlyHints)
+
+    public static let ok = HTTPStatusCode(.ok)
+    public static let created = HTTPStatusCode(.created)
+    public static let accepted = HTTPStatusCode(.accepted)
+    public static let nonAuthoritativeInformation = HTTPStatusCode(.nonAuthoritativeInformation)
+    public static let noContent = HTTPStatusCode(.noContent)
+    public static let resetContent = HTTPStatusCode(.resetContent)
+    public static let partialContent = HTTPStatusCode(.partialContent)
+
+    public static let multipleChoice = HTTPStatusCode(300, phrase: "Multiple Choice")
+    public static let movedPermanently = HTTPStatusCode(.movedPermanently)
+    public static let found = HTTPStatusCode(.found)
+    public static let seeOther = HTTPStatusCode(.seeOther)
+    public static let notModified = HTTPStatusCode(.notModified)
+    public static let useProxy = HTTPStatusCode(.useProxy)
+    public static let unused = HTTPStatusCode(306, phrase: "unused")
+    public static let temporaryRedirect = HTTPStatusCode(.temporaryRedirect)
+    public static let permanentRedirect = HTTPStatusCode(.permanentRedirect)
+
+    public static let badRequest = HTTPStatusCode(.badRequest)
+    public static let unauthorized = HTTPStatusCode(.unauthorized)
+    public static let paymentRequired = HTTPStatusCode(.paymentRequired)
+    public static let forbidden = HTTPStatusCode(.forbidden)
+    public static let notFound = HTTPStatusCode(.notFound)
+    public static let methodNotAllowed = HTTPStatusCode(.methodNotAllowed)
+    public static let notAcceptable = HTTPStatusCode(.notAcceptable)
+    public static let proxyAuthenticationRequired = HTTPStatusCode(.proxyAuthenticationRequired)
+    public static let requestTimeout = HTTPStatusCode(.requestTimeout)
+    public static let conflict = HTTPStatusCode(.conflict)
+    public static let gone = HTTPStatusCode(.gone)
+    public static let lengthRequired = HTTPStatusCode(.lengthRequired)
+    public static let preconditionFailed = HTTPStatusCode(.preconditionFailed)
+    public static let payloadTooLarge = HTTPStatusCode(413, phrase: "Payload Too Large")
+    public static let uriTooLong = HTTPStatusCode(.uriTooLong)
+    public static let unsupportedMediaType = HTTPStatusCode(.unsupportedMediaType)
+    public static let rangeNotSatisfiable = HTTPStatusCode(.rangeNotSatisfiable)
+    public static let expectationFailed = HTTPStatusCode(.expectationFailed)
+    public static let teapot = HTTPStatusCode(418, phrase: "I'm a teapot")
+    public static let misdirectedRequest = HTTPStatusCode(.misdirectedRequest)
+    public static let unprocessableContent = HTTPStatusCode(.unprocessableContent)
+    public static let locked = HTTPStatusCode(423, phrase: "Locked")
+    public static let failedDependency = HTTPStatusCode(424, phrase: "Failed Dependency")
+    public static let tooEarly = HTTPStatusCode(.tooEarly, .tooEarly)
+    public static let upgradeRequired = HTTPStatusCode(.upgradeRequired)
+    public static let preconditionRequired = HTTPStatusCode(.preconditionRequired, .preconditionRequired)
+    public static let tooManyRequests = HTTPStatusCode(.tooManyRequests, .tooManyRequests)
+    public static let requestHeaderFieldsTooLarge = HTTPStatusCode(.requestHeaderFieldsTooLarge, .requestHeaderFieldsTooLarge)
+    public static let unavailableForLegalReasons = HTTPStatusCode(.unavailableForLegalReasons, .unavailableForLegalReasons)
+
+    public static let internalServerError = HTTPStatusCode(.internalServerError)
+    public static let notImplemented = HTTPStatusCode(.notImplemented)
+    public static let badGateway = HTTPStatusCode(.badGateway)
+    public static let serviceUnavailable = HTTPStatusCode(.serviceUnavailable)
+    public static let gatewayTimeout = HTTPStatusCode(.gatewayTimeout)
+    public static let httpVersionNotSupported = HTTPStatusCode(.httpVersionNotSupported)
+    public static let variantAlsoNegotiates = HTTPStatusCode(506, phrase: "Variant Also Negotiates")
+    public static let notExtended = HTTPStatusCode(510, phrase: "Not Extended")
+    public static let networkAuthenticationRequired = HTTPStatusCode(.networkAuthenticationRequired, .networkAuthenticationRequired)
+}
+
+extension HTTPStatusCode {
+
+    init(_ status: IETF.RFC.`9110`.Status, _ reason: IETF.RFC.`9110`.Status.Reason) {
+        self.init(status.code, phrase: String(decoding: reason.bytes.lazy.map(\.bitPattern), as: UTF8.self))
+    }
+
+    init(_ status: IETF.RFC.`9110`.Status) {
+        guard let reason = IETF.RFC.`9110`.Status.Reason(status) else {
+            preconditionFailure("RFC 9110 has no phrase for \(status)")
+        }
+        self.init(status, reason)
+    }
 }

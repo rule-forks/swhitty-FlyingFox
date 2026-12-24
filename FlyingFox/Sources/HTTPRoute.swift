@@ -68,6 +68,7 @@ public struct HTTPRoute: Sendable {
             switch string {
             case "*":
                 self = .wildcard
+
             default:
                 if string.hasPrefix(":") {
                     let name = String(string.dropFirst())
@@ -79,10 +80,8 @@ public struct HTTPRoute: Sendable {
         }
     }
 
-    // MARK: Convenience Initializers
-
     public init(
-        methods: some Sequence<HTTPMethod>,
+        methods: some Swift.Sequence<HTTPMethod>,
         path: String,
         headers: [HTTPHeader: String] = [:],
         body: (any HTTPBodyPattern)? = nil
@@ -143,8 +142,8 @@ public struct HTTPRoute: Sendable {
 
         public var name: String {
             switch self {
-            case .path(name: let name, index: _),
-                 .query(name: let name, index: _):
+            case .path(let name, index: _),
+                .query(let name, index: _):
                 return name
             }
         }
@@ -156,14 +155,14 @@ public struct HTTPRoute: Sendable {
     }
 }
 
-public extension HTTPRoute.Component {
+extension HTTPRoute.Component {
 
-    static func ~= (component: HTTPRoute.Component, node: String?) -> Bool {
-        guard let node = node else { return false }
+    public static func ~= (component: HTTPRoute.Component, node: String?) -> Bool {
+        guard let node else { return false }
         return component.patternMatch(to: node)
     }
 
-    static func ~= (component: HTTPRoute.Component, nodes: [String]) -> Bool {
+    public static func ~= (component: HTTPRoute.Component, nodes: [String]) -> Bool {
         nodes.contains { component.patternMatch(to: $0) }
     }
 
@@ -171,35 +170,32 @@ public extension HTTPRoute.Component {
         switch self {
         case .wildcard:
             return true
+
         case .caseInsensitive(let text):
             return node.caseInsensitiveCompare(text) == .orderedSame
+
         case .parameter:
             return true
         }
     }
 }
 
-public extension HTTPRoute {
+extension HTTPRoute {
 
     @available(*, unavailable, message: "renamed: ~= async")
-    static func ~= (route: HTTPRoute, request: HTTPRequest) -> Bool {
+    public static func ~= (route: HTTPRoute, request: HTTPRequest) -> Bool {
         fatalError()
     }
 
-    static func ~= (route: HTTPRoute, request: HTTPRequest) async -> Bool {
-        await HTTPRouteMatcher(request).matches(route)
-    }
-
-    /// Matches the route without splitting the request's path again.
-    static func ~= (route: HTTPRoute, matcher: HTTPRouteMatcher) async -> Bool {
-        await matcher.matches(route)
+    public static func ~= (route: HTTPRoute, request: HTTPRequest) async -> Bool {
+        let nodes = request.path.split(separator: "/", omittingEmptySubsequences: true)
+        guard route.patternMatch(request: request, nodes: nodes) else { return false }
+        return await route.patternMatch(body: request.bodySequence)
     }
 }
 
 extension HTTPRoute {
 
-    /// Matches everything but the body, which can't be matched without waiting for it.
-    /// - Parameter nodes: the components of the request's path.
     func patternMatch(request: HTTPRequest, nodes: [Substring]) -> Bool {
         patternMatch(method: request.method, nodes: nodes)
             && patternMatch(query: request.query)
@@ -207,10 +203,9 @@ extension HTTPRoute {
     }
 
     func patternMatch(body request: HTTPBodySequence) async -> Bool {
-        guard let body = body else { return true }
+        guard let body else { return true }
 
         guard request.canReplay else {
-            // body is large and can only be iterated one-time only so should not match it
             return false
         }
 
@@ -222,23 +217,23 @@ extension HTTPRoute {
     }
 }
 
-private extension HTTPRoute {
+extension HTTPRoute {
 
-    var pathParameters: [Parameter] {
-        path.enumerated().compactMap { (index, component) -> Parameter? in
+    fileprivate var pathParameters: [Parameter] {
+        path.enumerated().compactMap { index, component -> Parameter? in
             guard let name = component.parameterName else { return nil }
             return .path(name: name, index: index)
         }
     }
 
-    var queryParameters: [Parameter] {
+    fileprivate var queryParameters: [Parameter] {
         query.compactMap { item -> Parameter? in
             guard let name = item.value.parameterName else { return nil }
             return .query(name: name, index: item.name)
         }
     }
 
-    func pathComponent(for index: Int) -> Component? {
+    fileprivate func pathComponent(for index: Int) -> Component? {
         if path.indices.contains(index) {
             return path[index]
         } else if path.last == .wildcard {
@@ -247,7 +242,7 @@ private extension HTTPRoute {
         return nil
     }
 
-    func patternMatch(method: HTTPMethod, nodes: [Substring]) -> Bool {
+    fileprivate func patternMatch(method: HTTPMethod, nodes: [Substring]) -> Bool {
         guard self.methods.contains(method) else {
             return false
         }
@@ -264,7 +259,7 @@ private extension HTTPRoute {
         return true
     }
 
-    func patternMatch(query items: [HTTPRequest.QueryItem]) -> Bool {
+    fileprivate func patternMatch(query items: [HTTPRequest.QueryItem]) -> Bool {
         for routeItem in query {
             guard let _ = items.first(where: { routeItem ~= $0 }) else {
                 return false
@@ -273,13 +268,15 @@ private extension HTTPRoute {
         return true
     }
 
-    func patternMatch(headers request: HTTPHeaders) -> Bool {
+    fileprivate func patternMatch(headers request: HTTPHeaders) -> Bool {
         return headers.allSatisfy { header, value in
             value ~= request.values(for: header)
         }
     }
 
-    static func components(for target: String) -> (
+    fileprivate static func components(
+        for target: String
+    ) -> (
         methods: Set<HTTPMethod>,
         path: String
     ) {
@@ -287,26 +284,21 @@ private extension HTTPRoute {
         guard comps.count > 1 && !comps[0].hasPrefix("/") else {
             return (methods: HTTPMethod.allMethods, path: target)
         }
-        
+
         let methods = methods(for: comps[0])
         return (methods: methods, path: String(comps[1]))
     }
 
-    static func methods(for target: any StringProtocol) -> Set<HTTPMethod> {
-        // The following formats of the method component are valid:
-        // "" (empty)
-        // "GET" (a single method)
-        // "GET,POST" (comma-delimited list)
+    fileprivate static func methods(for target: any StringProtocol) -> Set<HTTPMethod> {
         var methods: Set<HTTPMethod> = target.split(
             separator: ",",
             omittingEmptySubsequences: true
         )
-            .map { HTTPMethod(stringLiteral: String($0)) }
-            .reduce(into: []) { partialResult, method in
-                partialResult.insert(method)
-            }
+        .map { HTTPMethod(stringLiteral: String($0)) }
+        .reduce(into: []) { partialResult, method in
+            partialResult.insert(method)
+        }
 
-        // If there are no methods, ensure that we support all methods.
         if methods.isEmpty {
             methods.formUnion(HTTPMethod.allMethods)
         }
@@ -314,7 +306,7 @@ private extension HTTPRoute {
         return methods
     }
 
-    static func readComponents(from path: String) -> (path: String, query: [HTTPRequest.QueryItem]) {
+    fileprivate static func readComponents(from path: String) -> (path: String, query: [HTTPRequest.QueryItem]) {
         guard path.removingPercentEncoding == path else {
             return HTTPDecoder().readComponents(from: path)
         }
@@ -347,8 +339,10 @@ extension HTTPRoute.Component: CustomStringConvertible {
         switch self {
         case .caseInsensitive(let name):
             return name
+
         case .wildcard:
             return "*"
+
         case .parameter(let name):
             return ":\(name)"
         }
@@ -362,21 +356,22 @@ extension HTTPRoute.QueryItem: CustomStringConvertible {
     }
 }
 
-private extension HTTPRoute.Component {
+extension HTTPRoute.Component {
 
-    var parameterName: String? {
+    fileprivate var parameterName: String? {
         switch self {
         case .parameter(let name):
             return name
+
         case .caseInsensitive, .wildcard:
             return nil
         }
     }
 }
 
-public extension Array where Element == HTTPRoute.Parameter {
+extension Array where Element == HTTPRoute.Parameter {
 
-    subscript(_ name: String) -> HTTPRoute.Parameter? {
+    public subscript(_ name: String) -> HTTPRoute.Parameter? {
         get {
             first { $0.name == name }
         }

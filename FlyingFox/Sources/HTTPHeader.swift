@@ -29,13 +29,15 @@
 //  SOFTWARE.
 //
 
+import IETF_RFC
+import IETF_RFC_6455
+import IETF_RFC_9110
+
 public struct HTTPHeader: Sendable, RawRepresentable, Hashable {
     public var rawValue: String {
         didSet { folded = ASCII.lowercased(rawValue) }
     }
 
-    // RFC 9110 §5.1 — field names are case-insensitive. The name with A–Z folded to a–z, made
-    // once so that comparing and hashing don't fold it again.
     private var folded: String
 
     public init(rawValue: String) {
@@ -46,6 +48,44 @@ public struct HTTPHeader: Sendable, RawRepresentable, Hashable {
     public init(_ rawValue: String) {
         self.init(rawValue: rawValue)
     }
+}
+
+extension HTTPHeader {
+    public static let acceptRanges = HTTPHeader("Accept-Ranges")
+    public static let authorization = HTTPHeader(.authorization)
+    public static let cacheControl = HTTPHeader(.cacheControl)
+    public static let cookie = HTTPHeader(.cookie)
+    public static let connection = HTTPHeader(.connection)
+    public static let contentDisposition = HTTPHeader("Content-Disposition")
+    public static let contentEncoding = HTTPHeader(.contentEncoding)
+    public static let contentLength = HTTPHeader(.contentLength)
+    public static let contentRange = HTTPHeader(.contentRange)
+    public static let contentType = HTTPHeader(.contentType)
+    public static let date = HTTPHeader(.date)
+    public static let eTag = HTTPHeader(.etag)
+    public static let host = HTTPHeader(.host)
+    public static let ifModifiedSince = HTTPHeader(.ifModifiedSince)
+    public static let ifNoneMatch = HTTPHeader(.ifNoneMatch)
+    public static let lastModified = HTTPHeader(.lastModified)
+    public static let location = HTTPHeader(.location)
+    public static let range = HTTPHeader(.range)
+    public static let setCookie = HTTPHeader(.setCookie)
+    public static let transferEncoding = HTTPHeader(.transferEncoding)
+    public static let upgrade = HTTPHeader(.upgrade)
+    public static let webSocketAccept = HTTPHeader(.webSocketAccept)
+    public static let webSocketKey = HTTPHeader(.webSocketKey)
+    public static let webSocketVersion = HTTPHeader(.webSocketVersion)
+    public static let xForwardedFor = HTTPHeader("X-Forwarded-For")
+}
+
+extension HTTPHeader {
+
+    init(_ name: IETF.RFC.`9110`.Field.Name) {
+        self.init(name.rawValue)
+    }
+}
+
+extension HTTPHeader {
 
     public func hash(into hasher: inout Hasher) {
         folded.hash(into: &hasher)
@@ -54,32 +94,4 @@ public struct HTTPHeader: Sendable, RawRepresentable, Hashable {
     public static func == (lhs: HTTPHeader, rhs: HTTPHeader) -> Bool {
         lhs.folded == rhs.folded
     }
-}
-
-public extension HTTPHeader {
-    static let acceptRanges        = HTTPHeader("Accept-Ranges")
-    static let authorization       = HTTPHeader("Authorization")
-    static let cacheControl        = HTTPHeader("Cache-Control")
-    static let cookie              = HTTPHeader("Cookie")
-    static let connection          = HTTPHeader("Connection")
-    static let contentDisposition  = HTTPHeader("Content-Disposition")
-    static let contentEncoding     = HTTPHeader("Content-Encoding")
-    static let contentLength       = HTTPHeader("Content-Length")
-    static let contentRange        = HTTPHeader("Content-Range")
-    static let contentType         = HTTPHeader("Content-Type")
-    static let date                = HTTPHeader("Date")
-    static let eTag                = HTTPHeader("ETag")
-    static let host                = HTTPHeader("Host")
-    static let ifModifiedSince     = HTTPHeader("If-Modified-Since")
-    static let ifNoneMatch         = HTTPHeader("If-None-Match")
-    static let lastModified        = HTTPHeader("Last-Modified")
-    static let location            = HTTPHeader("Location")
-    static let range               = HTTPHeader("Range")
-    static let setCookie           = HTTPHeader("Set-Cookie")
-    static let transferEncoding    = HTTPHeader("Transfer-Encoding")
-    static let upgrade             = HTTPHeader("Upgrade")
-    static let webSocketAccept     = HTTPHeader("Sec-WebSocket-Accept")
-    static let webSocketKey        = HTTPHeader("Sec-WebSocket-Key")
-    static let webSocketVersion    = HTTPHeader("Sec-WebSocket-Version")
-    static let xForwardedFor       = HTTPHeader("X-Forwarded-For")
 }

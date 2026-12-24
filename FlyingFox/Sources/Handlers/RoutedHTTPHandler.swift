@@ -33,14 +33,95 @@ public struct RoutedHTTPHandler: HTTPHandler, Sendable {
 
     private var entries: [Entry] = []
 
-    public init() { }
+    public init() {}
+}
+
+extension RoutedHTTPHandler {
+    public mutating func appendRoute(
+        _ path: String,
+        for methods: some Swift.Sequence<HTTPMethod>,
+        to handler: some HTTPHandler
+    ) {
+        let route = HTTPRoute(methods: methods, path: path)
+        appendRoute(route, to: handler)
+    }
+
+    public mutating func appendRoute(
+        _ path: String,
+        for methods: some Swift.Sequence<HTTPMethod>,
+        handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse
+    ) {
+        let route = HTTPRoute(methods: methods, path: path)
+        appendRoute(route, handler: handler)
+    }
+
+    public mutating func insertRoute(
+        _ path: String,
+        for methods: some Swift.Sequence<HTTPMethod>,
+        at index: Index,
+        to handler: some HTTPHandler
+    ) {
+        let route = HTTPRoute(methods: methods, path: path)
+        insertRoute(route, at: index, to: handler)
+    }
+
+    public mutating func insertRoute(
+        _ path: String,
+        for methods: some Swift.Sequence<HTTPMethod>,
+        at index: Index,
+        handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse
+    ) {
+        let route = HTTPRoute(methods: methods, path: path)
+        insertRoute(route, at: index, handler: handler)
+    }
+}
+
+extension RoutedHTTPHandler {
+    public static func handleMatchedRequest(
+        _ request: HTTPRequest,
+        to route: HTTPRoute,
+        handler: (HTTPRequest) async throws -> HTTPResponse
+    ) async throws -> HTTPResponse? {
+        if await route ~= request {
+            return try await withMatchedParameters(route.parameters) {
+                return try await handler(request)
+            }
+        }
+        return nil
+    }
+}
+
+extension RoutedHTTPHandler: RangeReplaceableCollection {
+    public typealias Index = Array<Element>.Index
+    public typealias Element = (route: HTTPRoute, handler: any HTTPHandler)
+
+    public var startIndex: Index { entries.startIndex }
+    public var endIndex: Index { entries.endIndex }
+
+    public subscript(index: Index) -> Element {
+        get { (entries[index].route, entries[index].handler) }
+        set { entries[index] = Entry(newValue) }
+    }
+
+    public func index(after i: Index) -> Index {
+        entries.index(after: i)
+    }
+
+    public mutating func replaceSubrange(_ subrange: Range<Index>, with newElements: some Swift.Collection<Element>) {
+        entries.replaceSubrange(subrange, with: newElements.map(Entry.init))
+    }
+}
+
+extension RoutedHTTPHandler {
 
     public mutating func appendRoute(_ route: HTTPRoute, to handler: some HTTPHandler) {
         append((route, handler))
     }
 
-    public mutating func appendRoute(_ route: HTTPRoute,
-                                     handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse) {
+    public mutating func appendRoute(
+        _ route: HTTPRoute,
+        handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse
+    ) {
         append((route, ClosureHTTPHandler(handler)))
     }
 
@@ -66,21 +147,25 @@ public struct RoutedHTTPHandler: HTTPHandler, Sendable {
         append((route, closure))
     }
 
-    public mutating func insertRoute(_ route: HTTPRoute, 
-                                     at index: Index,
-                                     to handler: some HTTPHandler) {
+    public mutating func insertRoute(
+        _ route: HTTPRoute,
+        at index: Index,
+        to handler: some HTTPHandler
+    ) {
         insert((route, handler), at: index)
     }
 
-    public mutating func insertRoute(_ route: HTTPRoute,
-                                     at index: Index,
-                                     handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse) {
+    public mutating func insertRoute(
+        _ route: HTTPRoute,
+        at index: Index,
+        handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse
+    ) {
         insert((route, ClosureHTTPHandler(handler)), at: index)
     }
 
     public func handleRequest(_ request: HTTPRequest) async throws -> HTTPResponse {
-        let matcher = HTTPRouteMatcher(request)
-        for entry in entries where entry.route.patternMatch(request: request, nodes: matcher.nodes) {
+        let nodes = request.path.split(separator: "/", omittingEmptySubsequences: true)
+        for entry in entries where entry.route.patternMatch(request: request, nodes: nodes) {
             guard await entry.route.patternMatch(body: request.bodySequence) else { continue }
             do {
                 return try await Self.withMatchedParameters(entry.parameters) {
@@ -96,7 +181,6 @@ public struct RoutedHTTPHandler: HTTPHandler, Sendable {
     private struct Entry: Sendable {
         var route: HTTPRoute
         var handler: any HTTPHandler
-        // made once here, because `HTTPRoute.parameters` makes them each time it's read
         var parameters: [HTTPRoute.Parameter]
 
         init(_ element: Element) {
@@ -110,98 +194,9 @@ public struct RoutedHTTPHandler: HTTPHandler, Sendable {
         _ parameters: [HTTPRoute.Parameter],
         operation: () async throws -> HTTPResponse
     ) async throws -> HTTPResponse {
-        // Without parameters there is nothing to set, unless this router is inside another
-        // whose route has some, which must not be seen by this route's handler.
         if parameters.isEmpty && HTTPRequest.matchedParameters.isEmpty {
             return try await operation()
         }
         return try await HTTPRequest.$matchedParameters.withValue(parameters, operation: operation)
-    }
-}
-
-public extension RoutedHTTPHandler {
-    mutating func appendRoute(
-        _ path: String,
-        for methods: some Sequence<HTTPMethod>,
-        to handler: some HTTPHandler
-    ) {
-        let route = HTTPRoute(methods: methods, path: path)
-        appendRoute(route, to: handler)
-    }
-
-    mutating func appendRoute(
-        _ path: String,
-        for methods: some Sequence<HTTPMethod>,
-        handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse
-    ) {
-        let route = HTTPRoute(methods: methods, path: path)
-        appendRoute(route, handler: handler)
-    }
-
-    mutating func insertRoute(
-        _ path: String,
-        for methods: some Sequence<HTTPMethod>,
-        at index: Index,
-        to handler: some HTTPHandler
-    ) {
-        let route = HTTPRoute(methods: methods, path: path)
-        insertRoute(route, at: index, to: handler)
-    }
-
-    mutating func insertRoute(
-        _ path: String,
-        for methods: some Sequence<HTTPMethod>,
-        at index: Index,
-        handler: @Sendable @escaping @concurrent (HTTPRequest) async throws -> HTTPResponse
-    ) {
-        let route = HTTPRoute(methods: methods, path: path)
-        insertRoute(route, at: index, handler: handler)
-    }
-}
-
-public extension RoutedHTTPHandler {
-    static func handleMatchedRequest(
-        _ request: HTTPRequest,
-        to route: HTTPRoute,
-        handler: (HTTPRequest) async throws -> HTTPResponse
-    ) async throws -> HTTPResponse? {
-        try await handleMatchedRequest(HTTPRouteMatcher(request), to: route, handler: handler)
-    }
-
-    /// Handles the matcher's request when the route matches it, with the route's
-    /// parameters available from `HTTPRequest.routeParameters`.
-    /// - Returns: the handler's response, or `nil` when the route doesn't match.
-    static func handleMatchedRequest(
-        _ matcher: HTTPRouteMatcher,
-        to route: HTTPRoute,
-        handler: (HTTPRequest) async throws -> HTTPResponse
-    ) async throws -> HTTPResponse? {
-        if await matcher.matches(route) {
-            return try await withMatchedParameters(route.parameters) {
-                return try await handler(matcher.request)
-            }
-        }
-        return nil
-    }
-}
-
-extension RoutedHTTPHandler: RangeReplaceableCollection {
-    public typealias Index = Array<Element>.Index
-    public typealias Element = (route: HTTPRoute, handler: any HTTPHandler)
-
-    public var startIndex: Index { entries.startIndex }
-    public var endIndex: Index { entries.endIndex }
-
-    public subscript(index: Index) -> Element {
-        get { (entries[index].route, entries[index].handler) }
-        set { entries[index] = Entry(newValue) }
-    }
-
-    public func index(after i: Index) -> Index {
-        entries.index(after: i)
-    }
-
-    public mutating func replaceSubrange(_ subrange: Range<Index>, with newElements: some Collection<Element>) {
-        entries.replaceSubrange(subrange, with: newElements.map(Entry.init))
     }
 }

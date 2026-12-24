@@ -31,7 +31,6 @@
 
 import Foundation
 
-/// Converts values from `HTTPRoute.Parameter` with `HTTPRequest`
 public protocol HTTPRouteParameterValue: Sendable {
     init(parameter: String) throws
 }
@@ -42,21 +41,22 @@ extension String: HTTPRouteParameterValue {
     }
 }
 
-extension Int: HTTPRouteParameterValue { }
-extension Int64: HTTPRouteParameterValue { }
-extension Int32: HTTPRouteParameterValue { }
-extension Int16: HTTPRouteParameterValue { }
-extension Int8: HTTPRouteParameterValue { }
-extension UInt: HTTPRouteParameterValue { }
-extension UInt64: HTTPRouteParameterValue { }
-extension UInt32: HTTPRouteParameterValue { }
-extension UInt16: HTTPRouteParameterValue { }
-extension UInt8: HTTPRouteParameterValue { }
+extension Int: HTTPRouteParameterValue {}
+extension Int64: HTTPRouteParameterValue {}
+extension Int32: HTTPRouteParameterValue {}
+extension Int16: HTTPRouteParameterValue {}
+extension Int8: HTTPRouteParameterValue {}
+extension UInt: HTTPRouteParameterValue {}
+extension UInt64: HTTPRouteParameterValue {}
+extension UInt32: HTTPRouteParameterValue {}
+extension UInt16: HTTPRouteParameterValue {}
+extension UInt8: HTTPRouteParameterValue {}
 
-public extension HTTPRouteParameterValue where Self: BinaryInteger {
-    init(parameter: String) throws {
+extension HTTPRouteParameterValue where Self: BinaryInteger {
+    public init(parameter: String) throws {
         guard let int64 = Int64(parameter),
-        let value = Self(exactly: int64) else {
+            let value = Self(exactly: int64)
+        else {
             throw HTTPRouteParameterInvalid()
         }
         self = value
@@ -86,29 +86,31 @@ extension Bool: HTTPRouteParameterValue {
         switch parameter.lowercased() {
         case "true":
             self = true
+
         case "false":
             self = false
+
         default:
             throw HTTPRouteParameterInvalid()
         }
     }
 }
 
-public extension HTTPRouteParameterValue where Self: RawRepresentable, RawValue: HTTPRouteParameterValue {
-    init(parameter: String) throws {
+extension HTTPRouteParameterValue where Self: RawRepresentable, RawValue: HTTPRouteParameterValue {
+    public init(parameter: String) throws {
         let rawValue = try RawValue(parameter: parameter)
-        guard let value = Self(rawValue: rawValue)else {
+        guard let value = Self(rawValue: rawValue) else {
             throw HTTPRouteParameterInvalid()
         }
         self = value
     }
 }
 
-public struct HTTPRouteParameterInvalid: Error { }
+public struct HTTPRouteParameterInvalid: Swift.Error {}
 
-public extension HTTPRoute {
+extension HTTPRoute {
 
-    func extractParameters(from request: HTTPRequest) -> [HTTPRequest.RouteParameter] {
+    public func extractParameters(from request: HTTPRequest) -> [HTTPRequest.RouteParameter] {
         parameters.extractValues(from: request)
     }
 }
@@ -117,36 +119,26 @@ extension Array where Element == HTTPRoute.Parameter {
 
     func extractValues(from request: HTTPRequest) -> [HTTPRequest.RouteParameter] {
         guard !isEmpty else { return [] }
-        return extractValues(
-            from: request,
-            nodes: request.path.split(separator: "/", omittingEmptySubsequences: true)
-        )
-    }
+        let pathComponents = request.path
+            .split(separator: "/", omittingEmptySubsequences: true)
 
-    /// - Parameter nodes: the components of the request's path.
-    func extractValues(from request: HTTPRequest, nodes pathComponents: [Substring]) -> [HTTPRequest.RouteParameter] {
-        guard !isEmpty else { return [] }
-        return self
+        return
+            self
             .compactMap {
                 switch $0 {
-                case let .path(name: name, index: index):
-                    if pathComponents.indices.contains(index) {
-                        return HTTPRequest.RouteParameter(
-                            name: name,
-                            value: String(pathComponents[index])
-                        )
-                    } else {
-                        return nil
-                    }
-                case let .query(name: name, index: index):
-                    if let value = request.query[index] {
-                        return HTTPRequest.RouteParameter(
-                            name: name,
-                            value: value
-                        )
-                    } else {
-                        return nil
-                    }
+                case .path(let name, let index):
+                    guard pathComponents.indices.contains(index) else { return nil }
+                    return HTTPRequest.RouteParameter(
+                        name: name,
+                        value: String(pathComponents[index])
+                    )
+
+                case .query(let name, let index):
+                    guard let value = request.query[index] else { return nil }
+                    return HTTPRequest.RouteParameter(
+                        name: name,
+                        value: value
+                    )
                 }
             }
     }

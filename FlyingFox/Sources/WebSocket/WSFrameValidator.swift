@@ -30,10 +30,25 @@
 //
 
 import Foundation
+import IETF_RFC
+import IETF_RFC_6455
 
 struct WSFrameValidator: Sendable {
+}
 
-    // Buffer/Group any continuation frames from AsyncSequence<WSFrame>
+extension WSFrameValidator {
+
+    struct Error: LocalizedError {
+        var errorDescription: String?
+
+        init(_ description: String) {
+            self.errorDescription = description
+        }
+    }
+}
+
+extension WSFrameValidator {
+
     static func validateFrames<S: AsyncSequence>(from client: S) -> AsyncThrowingCompactMapSequence<S, WSFrame> where S.Element == WSFrame {
         let buffer = Validator()
         return client.compactMap(buffer.validateFrame)
@@ -47,10 +62,10 @@ struct WSFrameValidator: Sendable {
         func validateFrame(_ frame: WSFrame) throws -> WSFrame? {
             switch frame.opcode {
             case .ping, .pong, .close:
-                // RFC 6455 §5.5: control frame payload MUST be ≤ 125 bytes.
-                guard frame.payload.count <= 125 else {
+                guard frame.payload.count <= IETF.RFC.`6455`.Frame.Limits.maxControlPayload else {
                     throw Error("Control frame payload exceeds 125 bytes")
                 }
+
             default:
                 break
             }
@@ -61,7 +76,7 @@ struct WSFrameValidator: Sendable {
 
             if frame.opcode == .continuation {
                 try appendContinuation(frame)
-                guard let last = last, frame.fin else {
+                guard let last, frame.fin else {
                     return nil
                 }
                 self.last = nil
@@ -83,6 +98,7 @@ struct WSFrameValidator: Sendable {
             switch continuation.opcode {
             case .pong, .ping, .close:
                 throw Error("Unsupport Control Continuation")
+
             default:
                 last = continuation
             }
@@ -92,12 +108,10 @@ struct WSFrameValidator: Sendable {
             guard last != nil else {
                 throw Error("Unexpected Continuation")
             }
-            last!.fin = continuation.fin
-            last!.payload.append(continuation.payload)
+            last?.fin = continuation.fin
+            last?.payload.append(continuation.payload)
         }
 
-        // RFC 6455 §5.5.1: a close payload is empty, or a 2 byte status code
-        // followed by an optional UTF-8 reason.
         func validateClosePayload(_ payload: Data) throws {
             guard !payload.isEmpty else { return }
             guard payload.count >= 2 else {
@@ -113,25 +127,7 @@ struct WSFrameValidator: Sendable {
         }
     }
 
-    // RFC 6455 §7.4: codes an endpoint may send. 1005, 1006 and 1015 are
-    // reserved for local use, 1004 and 1016–2999 for future revisions.
     static func isValidCloseCode(_ code: UInt16) -> Bool {
-        switch code {
-        case 1000...1003, 1007...1014, 3000...4999:
-            return true
-        default:
-            return false
-        }
-    }
-}
-
-extension WSFrameValidator {
-
-    struct Error: LocalizedError {
-        var errorDescription: String?
-
-        init(_ description: String) {
-            self.errorDescription = description
-        }
+        IETF.RFC.`6455`.CloseCode(rawValue: code).isValid
     }
 }
