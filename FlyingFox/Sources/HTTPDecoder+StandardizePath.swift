@@ -63,8 +63,8 @@ extension HTTPDecoder {
     }
 
     private static func standardizeEncodedPath(_ path: String) -> String? {
-        guard let path = try? IETF.RFC.`3986`.URI.Path(path) else { return nil }
-        return URL(string: IETF.RFC.`3986`.removeDotSegments(from: path).description)?.standardized.path
+        guard let path = try? IETF.RFC.`3986`.removeDotSegments(fromPath: path) else { return nil }
+        return URL(string: path)?.standardized.path
     }
 
     static func removingDecodedDotSegments(_ path: String) -> String {

@@ -116,9 +116,9 @@ extension HTTPStatusCode {
     }
 
     init(_ status: IETF.RFC.`9110`.Status) {
-        guard let reason = IETF.RFC.`9110`.Status.Reason(status) else {
+        guard let phrase = IETF.RFC.`9110`.Status.Reason.phrase(status) else {
             preconditionFailure("RFC 9110 has no phrase for \(status)")
         }
-        self.init(status, reason)
+        self.init(status.code, phrase: phrase)
     }
 }

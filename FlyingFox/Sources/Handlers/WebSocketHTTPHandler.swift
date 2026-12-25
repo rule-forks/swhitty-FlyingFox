@@ -123,8 +123,15 @@ extension WebSocketHTTPHandler {
     }
 
     static func makeSecWebSocketAcceptValue(for key: String) -> String {
-        let digest = NIST.FIPS.`180`.SHA1.digest([Byte](utf8: key + IETF.RFC.`6455`.guid))
-        return Data(digest.bytes.map(\.bitPattern)).base64EncodedString()
+        var hasher = NIST.FIPS.`180`.SHA1.Hasher()
+        hasher.update(key.utf8.span.bytes)
+        hasher.update(IETF.RFC.`6455`.guid.utf8.span.bytes)
+        let digest = hasher.finalize()
+        var accept = Data(capacity: digest.count)
+        for index in digest.span.indices {
+            accept.append(digest.span[index].bitPattern)
+        }
+        return accept.base64EncodedString()
     }
 
     static func makeSecWebSocketKeyValue(for uuid: UUID = .init()) -> String {
