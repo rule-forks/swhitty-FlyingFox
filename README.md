@@ -54,6 +54,8 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 
 The fork's own tests, in `Fork Tests`, cover what the original's tests do not reach: the accept value of RFC 6455's example, the numbers and reasons of the close codes, and the path of a request.
 
+`Tests/Same Input` gives this package and the original the same input from a stated seed, beyond those tests: paths and the files they lead to, request bytes, status codes, WebSocket handshakes, frames and close codes. `rule codes fork input` compares what comes out, and this fork's check runs it on Linux and macOS.
+
 No rule.codes package depends on this one.
 
 ## License
