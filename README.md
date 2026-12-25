@@ -50,6 +50,8 @@ swift package config set-mirror --original https://github.com/swhitty/FlyingFox.
 
 Delete a `Package.resolved` that still pins the original: with it SwiftPM keeps the original's version. A dependency that names a version of the original then takes this fork's `main` as well, because the root package names that branch. A scratch package on Linux with Swift 6.4.4 proved these lines on 24 December 2026: with the mirror it builds, serves requests and answers a WebSocket handshake as it does with the original, and without it SwiftPM refuses two packages with the same modules.
 
+On Apple platforms a mirror helps only where the package that takes the original declares version 27 too: SwiftPM refuses a package that depends on one with a higher minimum version than its own. Most libraries declare a lower one, and such a library needs a fork of its own before it can stand beside this one there. Linux has no such limit.
+
 Name the branch `main`: there are no version tags until rule.codes' packages have theirs. It builds with Swift 6.4 for Linux and for macOS, iOS, tvOS, watchOS and visionOS 27. Windows, Android and the static Linux SDK are not checked.
 
 The fork's own tests, in `Fork Tests`, cover what the original's tests do not reach: the accept value of RFC 6455's example, the numbers and reasons of the close codes, and the path of a request.
